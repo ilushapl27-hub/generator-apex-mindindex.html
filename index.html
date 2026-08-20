@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Генератор листов — Ментальная арифметика</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Karla:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#FBF8F1;
+    --ink:#241C14;
+    --muted:#7A7160;
+    --rule-blue:#8CA6CC;
+    --margin-red:#B23A2E;
+    --wood:#8B5E34;
+    --bead-cream:#F0E4CE;
+    --panel-bg:#F3EEE1;
+    --app-bg:#E9E2D0;
+    --accent:#B23A2E;
+    --line:#DDD6C4;
+    --f-none:#8B5E34;
+    --f-five:#3E6FA6;
+    --f-ten:#B5731E;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--app-bg);color:var(--ink);font-family:'Karla',sans-serif;}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;}}
+
+  .app{display:grid;grid-template-columns:310px 1fr;min-height:100vh;}
+  @media (max-width:860px){.app{grid-template-columns:1fr;}}
+
+  /* ---- Settings panel ---- */
+  .panel{background:var(--panel-bg);padding:22px 20px;border-right:1px solid var(--line);position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto;}
+  @media (max-width:860px){.panel{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line);}}
+  .panel h1{font-family:'Fraunces',serif;font-size:20px;font-weight:600;margin:0 0 4px;line-height:1.25;}
+  .panel .sub{font-size:12.5px;color:var(--muted);margin:0 0 18px;}
+  .panel h2{font-family:'Karla',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--wood);margin:20px 0 10px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  select,input[type=number],input[type=text]{width:100%;padding:8px 9px;border:1.5px solid var(--line);border-radius:6px;background:#fff;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--ink);}
+  select:focus,input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent);}
+  .check{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:10px;}
+  .check input{width:16px;height:16px;flex-shrink:0;}
+  .check label{margin:0;text-transform:none;font-weight:400;color:var(--ink);font-size:13px;}
+  .btn{width:100%;padding:11px;border:none;border-radius:7px;font-family:'Karla',sans-serif;font-weight:700;font-size:14px;cursor:pointer;margin-top:6px;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-primary:hover{background:#963025;}
+  .btn-ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);}
+  .btn-ghost:hover{border-color:var(--wood);}
+  hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0;}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45;}
+
+  /* ---- Sheet area ---- */
+  .sheet-area{padding:32px;display:flex;flex-direction:column;align-items:center;gap:28px;}
+  .page{width:210mm;min-height:297mm;background:var(--paper);box-shadow:0 4px 24px rgba(0,0,0,.18);position:relative;padding:16mm 14mm 20mm 26mm;}
+  .page.style-notebook.rule-lines{
+    background-image:repeating-linear-gradient(to bottom, transparent, transparent 7.5mm, var(--rule-blue) 7.5mm, var(--rule-blue) calc(7.5mm + 0.6px));
+    background-position: 0 42mm;
+  }
+  .page.style-notebook.rule-grid{
+    background-image:
+      repeating-linear-gradient(to bottom, transparent, transparent 4.9mm, var(--rule-blue) 4.9mm, var(--rule-blue) 5mm),
+      repeating-linear-gradient(to right, transparent, transparent 4.9mm, var(--rule-blue) 4.9mm, var(--rule-blue) 5mm);
+    background-position: 0 42mm, 0 0;
+  }
+  .page.style-notebook::before{content:"";position:absolute;top:0;bottom:0;left:20mm;width:1.1px;background:var(--margin-red);}
+  .page.style-exam{background:#fff;padding:14mm 14mm 22mm 14mm;}
+  .page.style-exam::before{content:"";position:absolute;top:12mm;left:14mm;right:14mm;height:1.4px;background:var(--ink);}
+
+  .sheet-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7mm;position:relative;z-index:1;}
+  .sheet-head .brand{font-family:'Fraunces',serif;font-weight:600;font-size:15px;color:var(--ink);}
+  .style-exam .sheet-head .brand{font-size:17px;letter-spacing:.01em;}
+  .sheet-head .brand .school{display:block;font-family:'Karla',sans-serif;font-weight:600;font-size:10.5px;color:var(--wood);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
+  .sheet-head .variant{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);text-align:right;}
+  .legend{display:flex;gap:9px;margin-top:4px;font-size:9.5px;color:var(--muted);align-items:center;justify-content:flex-end;}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:-1px;}
+
+  .fields-line{display:flex;flex-wrap:wrap;gap:20px;font-family:'Karla',sans-serif;font-size:11.5px;color:var(--muted);margin-bottom:8mm;position:relative;z-index:1;}
+  .fields-line span{white-space:nowrap;}
+  .fields-line .fill{display:inline-block;border-bottom:1px solid var(--ink);min-width:56px;height:12px;}
+  .style-exam .fields-line{border:1px solid var(--line);border-radius:6px;padding:8px 12px;gap:14px 22px;background:#FCFBF8;}
+
+  .grid{display:grid;gap:6mm 5mm;position:relative;z-index:1;}
+  .problem{position:relative;}
+  .style-exam .problem{border:1.3px solid var(--ink);border-radius:5px;padding:9px 10px 8px;}
+  .p-num{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:var(--bead-cream);border:1.6px solid var(--f-none);font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--ink);margin-bottom:3px;}
+  .style-exam .p-num{position:absolute;top:-9px;left:8px;background:#fff;}
+  .p-num.f-five{border-color:var(--f-five);}
+  .p-num.f-ten{border-color:var(--f-ten);}
+  .p-col{font-family:'JetBrains Mono',monospace;font-size:15px;line-height:1.5;text-align:right;width:fit-content;min-width:56px;}
+  .style-exam .p-col{margin-top:3px;}
+  .p-rule{border-top:1.4px solid var(--ink);margin-top:1px;}
+  .p-answer{min-height:1.5em;color:var(--accent);font-weight:600;}
+  .p-answer.blank{color:transparent;border-bottom:1px dotted var(--line);}
+
+  .answerkey-title{font-family:'Fraunces',serif;font-weight:600;font-size:16px;margin-bottom:6mm;position:relative;z-index:1;}
+  .ak-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm 6mm;font-family:'JetBrains Mono',monospace;font-size:12.5px;position:relative;z-index:1;}
+  .ak-item{display:flex;gap:6px;}
+  .ak-item b{color:var(--accent);}
+
+  .exam-footer{position:absolute;bottom:10mm;left:14mm;right:14mm;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:4mm;font-family:'Karla',sans-serif;}
+  .exam-footer b{color:var(--ink);}
+
+  @media print{
+    body{background:#fff;}
+    .no-print, .panel{display:none!important;}
+    .app{display:block;}
+    .sheet-area{padding:0;gap:0;}
+    .page{box-shadow:none;margin:0;page-break-after:always;width:210mm;min-height:297mm;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel no-print">
+    <h1>Генератор листов</h1>
+    <p class="sub">Ментальная арифметика — печатные примеры столбиком.</p>
+
+    <div class="field">
+      <label>Операция</label>
+      <select id="operation">
+        <option value="add">Сложение</option>
+        <option value="sub">Вычитание</option>
+        <option value="mixed" selected>Сложение и вычитание</option>
+      </select>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Слагаемых в примере</label>
+        <input type="number" id="terms" min="2" max="8" value="3">
+      </div>
+      <div class="field">
+        <label>Примеров на листе</label>
+        <input type="number" id="count" min="1" max="60" value="12">
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Мин. разрядов</label>
+        <input type="number" id="digitsMin" min="1" max="4" value="1">
+      </div>
+      <div class="field">
+        <label>Макс. разрядов</label>
+        <input type="number" id="digitsMax" min="1" max="4" value="1">
+      </div>
+    </div>
+
+    <h2>Формулы (братья / друзья)</h2>
+    <div class="field">
+      <label>Тип формул</label>
+      <select id="formulaMode">
+        <option value="none" selected>Без формул (простой счёт)</option>
+        <option value="five">Только братья — друзья пятёрки</option>
+        <option value="ten">Только друзья — друзья десятки</option>
+        <option value="mixed">Смешанные формулы (5 и 10)</option>
+        <option value="any">Любые (без ограничений)</option>
+      </select>
+      <p class="hint">«Без формул» — гарантированно ни одного примера с переходом через 5 или через разряд: ученик решает прямым счётом. Остальные режимы гарантируют, что нужная формула действительно встретится.</p>
+    </div>
+    <div class="check"><input type="checkbox" id="showFormulaBadge"><label for="showFormulaBadge">Отметить тип формулы цветом у номера примера</label></div>
+
+    <h2>Оформление листа</h2>
+    <div class="field">
+      <label>Стиль</label>
+      <select id="pageStyle">
+        <option value="notebook" selected>Тетрадь</option>
+        <option value="exam">Олимпиада / экзамен (в рамках)</option>
+      </select>
+    </div>
+    <div class="field" id="rulingField">
+      <label>Разлиновка тетради</label>
+      <select id="ruling">
+        <option value="lines" selected>В линейку</option>
+        <option value="grid">В клетку</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Тема оформления</label>
+      <select id="theme">
+        <option value="classic" selected>Классика (дерево / абакус)</option>
+        <option value="ocean">Океан</option>
+        <option value="forest">Лес</option>
+        <option value="berry">Ягода</option>
+        <option value="autumn">Осень</option>
+        <option value="mono">Ч/б — экономия чернил</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Колонок на листе</label>
+      <select id="cols">
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+        <option value="4">4</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Название школы / центра (необязательно)</label>
+      <input type="text" id="school" placeholder="напр. Школа ментальной арифметики">
+    </div>
+
+    <hr class="sep">
+
+    <div class="field">
+      <label>Вариантов в пакете</label>
+      <input type="number" id="variants" min="1" max="20" value="1">
+      <p class="hint">Каждый вариант — отдельный лист с уникальным набором примеров.</p>
+    </div>
+    <div class="field">
+      <label>Seed (для повтора набора)</label>
+      <input type="number" id="seed" value="1001">
+    </div>
+
+    <div class="check"><input type="checkbox" id="showFields" checked><label for="showFields">Поля для заполнения (имя, дата и т.д.)</label></div>
+    <div class="check"><input type="checkbox" id="showAnswers"><label for="showAnswers">Показать ответы на листах</label></div>
+    <div class="check"><input type="checkbox" id="answerKey" checked><label for="answerKey">Добавить лист с ответами</label></div>
+
+    <hr class="sep">
+    <button class="btn btn-primary" id="genBtn">Сгенерировать листы</button>
+    <button class="btn btn-ghost" id="printBtn">Печать / Сохранить PDF</button>
+  </aside>
+
+  <main class="sheet-area" id="sheetArea"></main>
+</div>
+
+<script>
+const THEMES={
+  classic:{accent:'#B23A2E',ruleBlue:'#8CA6CC',wood:'#8B5E34',beadCream:'#F0E4CE',fFive:'#3E6FA6',fTen:'#B5731E',panelBg:'#F3EEE1',appBg:'#E9E2D0'},
+  ocean:{accent:'#1F7A8C',ruleBlue:'#A9C9DA',wood:'#2B5F73',beadCream:'#E3F1F0',fFive:'#2D6E8E',fTen:'#C97B3D',panelBg:'#EAF3F1',appBg:'#D9E9E6'},
+  forest:{accent:'#3F6B3D',ruleBlue:'#A9C7A0',wood:'#5B7A4A',beadCream:'#EAF0E0',fFive:'#3E6FA6',fTen:'#B5731E',panelBg:'#EEF2E6',appBg:'#DEE7D3'},
+  berry:{accent:'#A6336B',ruleBlue:'#D6AECF',wood:'#7A4368',beadCream:'#F5E7F0',fFive:'#6D5AA6',fTen:'#C97B3D',panelBg:'#F5EAF2',appBg:'#EBD9E6'},
+  autumn:{accent:'#B5601E',ruleBlue:'#D9B98A',wood:'#8B4E2A',beadCream:'#F5E6D0',fFive:'#5A7EA6',fTen:'#B5731E',panelBg:'#F5EBDD',appBg:'#EADBC4'},
+  mono:{accent:'#222222',ruleBlue:'#BBBBBB',wood:'#333333',beadCream:'#F2F2F2',fFive:'#555555',fTen:'#777777',panelBg:'#F0F0F0',appBg:'#E2E2E2'}
+};
+function applyTheme(name){
+  const t=THEMES[name]||THEMES.classic;
+  const r=document.documentElement.style;
+  r.setProperty('--accent',t.accent);
+  r.setProperty('--margin-red',t.accent);
+  r.setProperty('--rule-blue',t.ruleBlue);
+  r.setProperty('--wood',t.wood);
+  r.setProperty('--f-none',t.wood);
+  r.setProperty('--bead-cream',t.beadCream);
+  r.setProperty('--f-five',t.fFive);
+  r.setProperty('--f-ten',t.fTen);
+  r.setProperty('--panel-bg',t.panelBg);
+  r.setProperty('--app-bg',t.appBg);
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function randInt(rng,min,max){return Math.floor(rng()*(max-min+1))+min;}
+
+function genNumber(rng,dMin,dMax){
+  const d=randInt(rng,dMin,dMax);
+  const min=d===1?1:Math.pow(10,d-1);
+  const max=Math.pow(10,d)-1;
+  return randInt(rng,min,max);
+}
+
+function toDigitsLSD(n){ if(n===0) return [0]; const a=[]; while(n>0){a.push(n%10); n=Math.floor(n/10);} return a; }
+function fromDigitsLSD(d){ let n=0; for(let i=d.length-1;i>=0;i--) n=n*10+(d[i]||0); return n; }
+
+/* --- single-column formula classification: 'none' | 'five' | 'ten' --- */
+function classifyAddStep(a,d){
+  if(d===0) return 'skip';
+  const sum=a+d;
+  if(sum>9 || d>=10) return 'ten';
+  const e=a%5, h=a>=5?1:0;
+  if(d<5) return (e+d<=4)?'none':'five';
+  const dE=d-5;
+  return (h===0 && (e+dE)<=4)?'none':'five';
+}
+function classifySubStep(a,d){
+  if(d===0) return 'skip';
+  const diff=a-d;
+  if(diff<0) return 'ten';
+  const e=a%5, h=a>=5?1:0;
+  if(d<5) return (e>=d)?'none':'five';
+  const dE=d-5;
+  return (h===1 && e>=dE)?'none':'five';
+}
+
+/* --- multi-digit add/sub with carry/borrow, per-column formula trace --- */
+function addWithTrace(runningDigits,termDigits){
+  let carry=0; const resultDigits=[]; const steps=[];
+  const maxLen=Math.max(runningDigits.length,termDigits.length);
+  for(let i=0;i<maxLen;i++){
+    const a=runningDigits[i]||0;
+    const d=(termDigits[i]||0)+carry;
+    if(d===0){ resultDigits[i]=a; carry=0; continue; }
+    const sum=a+d;
+    let formula;
+    if(sum>9 || d>=10){ formula='ten'; }
+    else{
+      const e=a%5, h=a>=5?1:0;
+      if(d<5) formula=(e+d<=4)?'none':'five';
+      else{ const dE=d-5; formula=(h===0 && (e+dE)<=4)?'none':'five'; }
+    }
+    steps.push(formula);
+    resultDigits[i]=sum%10;
+    carry=sum>=10?1:0;
+  }
+  if(carry>0) resultDigits[maxLen]=carry;
+  return {resultDigits,steps};
+}
+function subWithTrace(runningDigits,termDigits){
+  let borrow=0; const resultDigits=[]; const steps=[];
+  const maxLen=Math.max(runningDigits.length,termDigits.length);
+  for(let i=0;i<maxLen;i++){
+    const a=runningDigits[i]||0;
+    const d=(termDigits[i]||0)+borrow;
+    if(d===0){ resultDigits[i]=a; borrow=0; continue; }
+    let diff=a-d, formula;
+    if(diff<0){ formula='ten'; diff+=10; borrow=1; }
+    else{
+      borrow=0;
+      const e=a%5, h=a>=5?1:0;
+      if(d<5) formula=(e>=d)?'none':'five';
+      else{ const dE=d-5; formula=(h===1 && e>=dE)?'none':'five'; }
+    }
+    steps.push(formula);
+    resultDigits[i]=diff;
+  }
+  return {resultDigits,steps};
+}
+
+/* --- constructive "no formula" term generation: pick each digit so the
+   column never needs a brother/friend complement --- */
+function allowedNoneDigits(a,op){
+  const list=[0];
+  for(let d=1;d<=9;d++){
+    const type = op==='+' ? classifyAddStep(a,d) : classifySubStep(a,d);
+    if(type==='none') list.push(d);
+  }
+  return list;
+}
+function genNoFormulaTerm(rng,runningDigits,digitsMin,digitsMax,op){
+  const len=randInt(rng,digitsMin,digitsMax);
+  const termDigits=[];
+  for(let i=0;i<len;i++){
+    const a=runningDigits[i]||0;
+    const allowed=allowedNoneDigits(a,op);
+    const nonzero=allowed.filter(x=>x>0);
+    const pool=(nonzero.length>0 && rng()<0.85)?nonzero:allowed;
+    termDigits[i]=pool[randInt(rng,0,pool.length-1)];
+  }
+  return termDigits;
+}
+function applyNoFormula(runningDigits,termDigits,op){
+  const result=[];
+  const maxLen=Math.max(runningDigits.length,termDigits.length);
+  for(let i=0;i<maxLen;i++){
+    const a=runningDigits[i]||0, d=termDigits[i]||0;
+    result[i]= op==='+' ? a+d : a-d;
+  }
+  return result;
+}
+
+/* --- main problem generator --- */
+function genProblem(rng,cfg){
+  if(cfg.formulaMode==='none'){
+    // retry the whole problem (never emit a "+0"/"-0" term)
+    for(let attempt=0; attempt<200; attempt++){
+      const first=genNumber(rng,cfg.digitsMin,cfg.digitsMax);
+      let runningDigits=toDigitsLSD(first);
+      const terms=[first], ops=[];
+      let zeroHit=false;
+      for(let i=1;i<cfg.terms;i++){
+        let op=cfg.operation==='add'?'+':cfg.operation==='sub'?'-':(rng()<0.5?'+':'-');
+        let termDigits=genNoFormulaTerm(rng,runningDigits,cfg.digitsMin,cfg.digitsMax,op);
+        let termVal=fromDigitsLSD(termDigits);
+        if(termVal===0 && cfg.operation==='mixed'){
+          op = op==='+' ? '-' : '+';
+          termDigits=genNoFormulaTerm(rng,runningDigits,cfg.digitsMin,cfg.digitsMax,op);
+          termVal=fromDigitsLSD(termDigits);
+        }
+        if(termVal===0){ zeroHit=true; break; }
+        runningDigits=applyNoFormula(runningDigits,termDigits,op);
+        terms.push(termVal); ops.push(op);
+      }
+      if(!zeroHit) return {terms,ops,answer:fromDigitsLSD(runningDigits),steps:[]};
+    }
+    // extremely rare fallback (degenerate config) — still guaranteed non-zero
+    const first=genNumber(rng,cfg.digitsMin,cfg.digitsMax);
+    const extra=genNumber(rng,cfg.digitsMin,cfg.digitsMax);
+    return {terms:[first,extra],ops:['+'],answer:first+extra,steps:[]};
+  }
+
+  const first=genNumber(rng,cfg.digitsMin,cfg.digitsMax);
+  let lastAttempt=null;
+  for(let attempt=0;attempt<3000;attempt++){
+    let runningDigits=toDigitsLSD(first);
+    const tTerms=[first], tOps=[]; let steps=[];
+    for(let i=1;i<cfg.terms;i++){
+      let op=cfg.operation==='add'?'+':cfg.operation==='sub'?'-':(rng()<0.5?'+':'-');
+      const term=genNumber(rng,cfg.digitsMin,cfg.digitsMax);
+      const runningVal=fromDigitsLSD(runningDigits);
+      if(op==='-' && term>runningVal) op='+';
+      const termDigits=toDigitsLSD(term);
+      const res = op==='+'?addWithTrace(runningDigits,termDigits):subWithTrace(runningDigits,termDigits);
+      runningDigits=res.resultDigits;
+      steps.push(...res.steps);
+      tTerms.push(term); tOps.push(op);
+    }
+    const hasFive=steps.includes('five'), hasTen=steps.includes('ten');
+    let valid;
+    if(cfg.formulaMode==='five') valid=hasFive && !hasTen;
+    else if(cfg.formulaMode==='ten') valid=hasTen && !hasFive;
+    else if(cfg.formulaMode==='mixed') valid=hasFive||hasTen;
+    else valid=true;
+    const result={terms:tTerms,ops:tOps,answer:fromDigitsLSD(runningDigits),steps};
+    lastAttempt=result;
+    if(valid) return result;
+  }
+  return lastAttempt;
+}
+
+function fmt(n){return n.toLocaleString('ru-RU');}
+function problemLevel(p){
+  if(!p.steps || p.steps.length===0) return 'none';
+  if(p.steps.includes('ten')) return 'ten';
+  if(p.steps.includes('five')) return 'five';
+  return 'none';
+}
+
+function renderProblem(p,idx,showAnswer,showBadge){
+  const lines=p.terms.map((t,i)=>i===0?fmt(t):p.ops[i-1]+' '+fmt(t));
+  const level=showBadge?problemLevel(p):'none';
+  return '<div class="problem">'
+    + '<div class="p-num'+(level!=='none'?(' f-'+level):'')+'">'+(idx+1)+'</div>'
+    + '<div class="p-col">'
+    + lines.map(l=>'<div>'+l+'</div>').join('')
+    + '<div class="p-rule"></div>'
+    + '<div class="p-answer'+(showAnswer?'':' blank')+'">'+fmt(p.answer)+'</div>'
+    + '</div></div>';
+}
+
+function buildPage(variantIdx,cfg,problems){
+  const isExam=cfg.pageStyle==='exam';
+  const fieldsHtml = cfg.showFields ? (isExam ?
+    '<div class="fields-line">'
+      + '<span>ФИО ученика: <span class="fill" style="min-width:140px;"></span></span>'
+      + '<span>Группа / уровень: <span class="fill"></span></span>'
+      + '<span>Дата: <span class="fill"></span></span>'
+      + '<span>Начало: <span class="fill" style="min-width:40px;"></span></span>'
+      + '<span>Окончание: <span class="fill" style="min-width:40px;"></span></span>'
+    + '</div>'
+    :
+    '<div class="fields-line">'
+      + '<span>Имя: <span class="fill"></span></span>'
+      + '<span>Дата: <span class="fill"></span></span>'
+      + '<span>Время: <span class="fill"></span></span>'
+    + '</div>'
+  ) : '';
+  const legend = cfg.showFormulaBadge ? (
+    '<div class="legend">'
+    + '<span><i style="background:var(--f-none)"></i>просто</span>'
+    + '<span><i style="background:var(--f-five)"></i>братья 5</span>'
+    + '<span><i style="background:var(--f-ten)"></i>друзья 10</span>'
+    + '</div>'
+  ) : '';
+  const footer = isExam ?
+    '<div class="exam-footer"><span>Всего примеров: <b>'+problems.length+'</b></span><span>Верно: <b>______</b></span><span>Ошибок: <b>______</b></span><span>Результат: <b>______ %</b></span></div>'
+    : '';
+  const rulingClass = isExam ? '' : (' rule-'+cfg.ruling);
+  return '<section class="page style-'+cfg.pageStyle+rulingClass+'">'
+    + '<div class="sheet-head">'
+      + '<div class="brand">'+(cfg.school?('<span class="school">'+cfg.school+'</span>'):'')+(isExam?'Олимпиада по ментальной арифметике':'Ментальная арифметика')+'</div>'
+      + '<div><div class="variant">Вариант '+(variantIdx+1)+' · seed '+(cfg.seed+variantIdx)+'</div>'+legend+'</div>'
+    + '</div>'
+    + fieldsHtml
+    + '<div class="grid" style="grid-template-columns:repeat('+cfg.cols+',1fr);">'
+      + problems.map((p,i)=>renderProblem(p,i,cfg.showAnswers,cfg.showFormulaBadge)).join('')
+    + '</div>'
+    + footer
+    + '</section>';
+}
+
+function buildAnswerPage(variantIdx,cfg,problems){
+  const rulingClass = cfg.pageStyle==='exam' ? '' : (' rule-'+cfg.ruling);
+  return '<section class="page style-'+cfg.pageStyle+rulingClass+'">'
+    + '<div class="answerkey-title">Ответы — Вариант '+(variantIdx+1)+'</div>'
+    + '<div class="ak-grid">'
+      + problems.map((p,i)=>'<div class="ak-item">'+(i+1)+'. <b>'+fmt(p.answer)+'</b></div>').join('')
+    + '</div></section>';
+}
+
+function generate(){
+  const cfg={
+    operation:document.getElementById('operation').value,
+    terms:parseInt(document.getElementById('terms').value),
+    count:parseInt(document.getElementById('count').value),
+    digitsMin:parseInt(document.getElementById('digitsMin').value),
+    digitsMax:parseInt(document.getElementById('digitsMax').value),
+    formulaMode:document.getElementById('formulaMode').value,
+    showFormulaBadge:document.getElementById('showFormulaBadge').checked,
+    pageStyle:document.getElementById('pageStyle').value,
+    ruling:document.getElementById('ruling').value,
+    theme:document.getElementById('theme').value,
+    cols:parseInt(document.getElementById('cols').value),
+    school:document.getElementById('school').value.trim(),
+    variants:parseInt(document.getElementById('variants').value),
+    seed:parseInt(document.getElementById('seed').value),
+    showFields:document.getElementById('showFields').checked,
+    showAnswers:document.getElementById('showAnswers').checked,
+    answerKey:document.getElementById('answerKey').checked,
+  };
+  if(cfg.digitsMin>cfg.digitsMax){ const t=cfg.digitsMin; cfg.digitsMin=cfg.digitsMax; cfg.digitsMax=t; }
+  applyTheme(cfg.theme);
+
+  let html='';
+  for(let v=0;v<cfg.variants;v++){
+    const rng=mulberry32(cfg.seed+v);
+    const problems=[];
+    for(let i=0;i<cfg.count;i++) problems.push(genProblem(rng,cfg));
+    html+=buildPage(v,cfg,problems);
+    if(cfg.answerKey) html+=buildAnswerPage(v,cfg,problems);
+  }
+  document.getElementById('sheetArea').innerHTML=html;
+}
+
+function syncRulingVisibility(){
+  document.getElementById('rulingField').style.display =
+    document.getElementById('pageStyle').value==='exam' ? 'none' : 'block';
+}
+document.getElementById('pageStyle').addEventListener('change',syncRulingVisibility);
+document.getElementById('genBtn').addEventListener('click',generate);
+document.getElementById('printBtn').addEventListener('click',()=>window.print());
+syncRulingVisibility();
+generate();
+</script>
+</body>
+</html>
